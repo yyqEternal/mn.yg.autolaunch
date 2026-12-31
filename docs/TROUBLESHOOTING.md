@@ -1,0 +1,57 @@
+# 常见问题排查实录
+
+按"现象 → 日志特征 → 原因 → 处理"组织，全部来自真机排查。日志位置：插件目录 `autolaunch.log`（超 1MB 自动轮转为 `.old`）。
+
+## 1. 插件已加载，但放入新 exe 后一直没收录
+
+**日志特征**：有 `candidate ready:` 但没有 `flush trigger`；或 `flush trigger` 的 `ready=0 pending=N` 长时间不变。
+
+**原因与处理**：
+- 候选在等待"静止判定"（写完 + 5 秒无变化 + 独占读成功）。解压大文件时属正常，等它写完
+- 触发通道未接通：插件加载早于主窗口创建时会记 `WARN main window handle unavailable`（旧版）。新版在窗口显示/获焦/菜单打开/LoadComplete 时重试安装钩子，接通后立即处理积压。**任意一次打开主窗口即可触发兜底**
+- 时段外：`[plugin]` 的 `schedule=window` 且当前不在时段内，插件休眠。查 `plugin ctl:` 日志行
+
+## 2. 收录了但 Maye Nano 里看不到
+
+**日志特征**：`flush: added=N` 正常。
+
+**原因与处理**：
+- 项目收录进了"新装"（或规则指定）分类，但主窗口停在别的分类——切换分类查看
+- Maye Nano 的数据文件按自己的节奏落盘：界面已显示但磁盘上的 `MDB.json` 未必是最新；**以界面为准，不要以 MDB.json 判断**
+
+## 3. 启动后把整个目录树当成新软件灌入（历史事故）
+
+**日志特征**：几十条 `candidate ready`；`flush: added=数百`。
+
+**原因**：`seen.txt`（已见底账）以 CRLF 格式保存，而 MinGW 构建的 `std::getline` 读 CRLF 时保留行尾 `\r`，`Norm()` 只去尾反斜杠——全部键失配，插件把所有现存 exe 当新软件。
+
+**处理**：0.2.0 起读取时剥离 `\r`、保存用二进制写 LF，此问题已根除。若用旧版遇到：删除插件目录 `seen.txt`，重启插件（会重新做首次登记，不批量导入），并升级插件。
+
+## 4. 放入的 exe 被跳过
+
+**日志特征**：`skip, already an item` / `skip, sub component of ...` / `rule ignore` / `rule ignore, registered without importing`。
+
+**判定规则**：
+- `already an item`：同一路径已是 Maye Nano 现有项目——正常去重
+- `sub component of X <- Y`：判定为已收录软件的子组件（三条判定：主程序与目录同名 / 主程序与候选同名 / 目录名 = 主程序名+版本号，且主程序 exe 真实存在）
+- `rule ignore`：命中了 `action=ignore` 规则——改 rules.ini 或删除该规则
+- **日志里每条 skip 都写明原因**；被跳过的路径已登记 seen，改了规则后若想让它重新收录，需从 `seen.txt` 删除对应行（退出 Maye Nano 后操作）
+
+## 5. 同目录放了两个 exe，只有一个被收录
+
+设计行为：每个目录只收录一个"主程序"（按 exe 与目录同名、文件描述、GUI 属性打分），其余登记 seen。想让另一个也收录：在 rules.ini 用 `name=` 条件单独为它建一条规则并删除 seen.txt 里对应行；或者把它移到单独文件夹。
+
+## 6. 插件加载失败 / 没有任何日志
+
+- 检查 `cfg.json` 的 `plugin` 数组是否登记了 `"mn.yg.autolaunch"`，JSON 是否有效（可用 `python -m json.tool` 校验）
+- 插件目录名、DLL 文件名、cfg.json 登记名三者必须完全一致
+- DLL 必须为 x64；SDK 大版本不匹配时宿主会拒绝加载（SDK 5 ↔ Maye Nano 8.0+）
+- 改 cfg.json 前先备份，且必须先退出 Maye Nano
+
+## 7. 日志时间乱序
+
+系统时钟被手动调整/同步跳变导致，日志时间取自本地时钟。插件内部计时（静止判定、扫描间隔）用的是单调时钟 `GetTickCount64`，不受影响。
+
+## 8. 停止使用插件
+
+`cfg.json` 的 plugin 数组里删掉 `"mn.yg.autolaunch"` 并删除插件文件夹即可。seen.txt/rules.ini/日志都在插件文件夹内，一并删除不留残余；Maye Nano 里已收录的项目不受影响。

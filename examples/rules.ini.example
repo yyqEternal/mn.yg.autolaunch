@@ -1,0 +1,95 @@
+; ==============================================================
+; 自动收录插件 · 分组规则配置（记事本编辑，保存后 1 秒内自动生效）
+; 使用方法：复制本文件到插件目录 plugin\mn.yg.autolaunch\rules.ini
+; （首次启动插件也会自动生成同结构的默认模板）
+;
+; [default] 未命中任何规则时使用
+;   cate      收录到哪个分类（分类不存在会自动创建）
+;
+; [rule.N]  一条规则，N 为编号。编号越小优先级越高，自上而下匹配，
+;           命中第一条就停止，后面的规则不再看。
+;   path     匹配条件①：相对监听目录的文件夹前缀（留空 = 不限文件夹）
+;   name     匹配条件②：exe 文件名包含的关键字（留空 = 不限文件名）
+;            path 和 name 同时写 = 两个条件都要满足
+;   cate     触发动作：命中后收录到哪个分类
+;   action   触发动作：auto=自动收录   ignore=忽略（只登记，永不收录）
+;   enabled  1=启用   0=停用（停用后这条规则不参与匹配，但不删除）
+;
+; 新增规则：复制一段 [rule.N]，编号用下一个未占用的数字
+; 删除规则：整段删掉。编号可以不连续，不影响其他规则
+; 生效范围：只影响之后新出现的 exe，已收录的项目不会被移动或删除
+; 配置坏了：把这个文件删掉，重启 Maye Nano 会重新生成默认模板
+; ==============================================================
+
+[default]
+cate=新装
+
+[rule.1]
+path=01_System_Tools
+cate=新装
+action=auto
+enabled=1
+
+[rule.2]
+path=02_Development
+cate=新装
+action=auto
+enabled=1
+
+[rule.3]
+path=03_Design_Creative
+cate=新装
+action=auto
+enabled=1
+
+[rule.4]
+path=04_Productivity
+cate=新装
+action=auto
+enabled=1
+
+[rule.5]
+path=05_Network_Security
+cate=新装
+action=auto
+enabled=1
+
+[rule.6]
+path=06_Utilities_Portable
+cate=新装
+action=auto
+enabled=1
+
+[rule.7]
+path=07_Media_Players
+cate=新装
+action=auto
+enabled=1
+
+; --------------------------------------------------------------
+; [plugin] 运行控制（可选段，整段删掉 = 全部用默认值）
+;   enabled            总开关 1=启用 0=停用（右键菜单切换也会写回这里，重启保持）
+;   schedule           启用方式：
+;                        always = 始终启用（默认）
+;                        window = 只在 win_start~win_end 时段内自动工作，其余时间休眠
+;                        manual = 关闭一切自动扫描，只响应右键菜单的手动操作
+;   win_start/win_end  window 模式的启用时段，格式 HH:MM，支持跨午夜（如 22:00 到 08:00）
+;   scan_interval_min  定时兜底扫描间隔（分钟），0 = 关闭定时兜底（默认 10）
+;   scan_on_change     文件夹有写入时自动扫描 1=开 0=关（默认开）
+;   settle_sec         新 exe 写完后等待多少秒才收录（默认 5）
+;   max_depth          最多扫描到第几层（默认 6）
+;   notify             收录成功是否弹提示 1=开 0=关（默认开）
+; 手动触发入口：项目列表空白处右键 →「自动收录：立即扫描」立刻扫一遍；
+;   「自动收录：收录现有软件」把目录里已有 exe 全部收录
+; --------------------------------------------------------------
+
+[plugin]
+enabled=1
+schedule=always
+win_start=09:00
+win_end=22:00
+scan_interval_min=10
+scan_on_change=1
+settle_sec=5
+max_depth=6
+notify=1
