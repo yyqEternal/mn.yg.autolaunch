@@ -23,7 +23,7 @@ Maye Nano 自动收录插件：把软件解压或安装到 `D:\Software_Toolkit`
 2. 把 [Release](../../releases) 里的 `mn.yg.autolaunch.dll` 放到 `MayeNano安装目录\plugin\mn.yg.autolaunch\`（文件夹名必须与 DLL 同名）
 3. 编辑 `MayeNano安装目录\cfg.json`，在顶层 `"plugin"` 数组里加一项 `"mn.yg.autolaunch"`，启动 Maye Nano
 
-启动后插件会自动做首次全量扫描（只登记现有 exe，不会批量导入）。之后放入新 exe，约 10 秒内出现在"新装"分类。
+启动后插件会自动做首次全量扫描（只登记现有 exe，不会批量导入，约 20–40 秒，取决于软件数量）。之后放入新 exe，约 10 秒内出现在"新装"分类。
 
 ## 配置
 

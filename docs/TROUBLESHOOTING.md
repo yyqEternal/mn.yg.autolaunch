@@ -9,7 +9,7 @@
 **原因与处理**：
 - 候选在等待"静止判定"（写完 + 5 秒无变化 + 独占读成功）。解压大文件时属正常，等它写完
 - 触发通道未接通：插件加载早于主窗口创建时会记 `WARN main window handle unavailable`（旧版）。新版在窗口显示/获焦/菜单打开/LoadComplete 时重试安装钩子，接通后立即处理积压。**任意一次打开主窗口即可触发兜底**
-- 时段外：`[plugin]` 的 `schedule=window` 且当前不在时段内，插件休眠。查 `plugin ctl:` 日志行
+- 时段外或手动停用：日志有 `work state: disabled (auto scan paused)` 或 `work state: out of window (auto scan paused)`，恢复时打印 `work state: active (auto scan enabled)`；状态只在变化时写一次，不会刷屏。查 `plugin ctl:` 与 `work state:` 两行即可判断，无需用户手工排查
 
 ## 2. 收录了但 Maye Nano 里看不到
 

@@ -2,6 +2,16 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [0.3.2] - 2027-01-01
+
+### 新增
+- 工作态日志：`work state: active / disabled / out of window`，仅在状态变化时写一次，仅凭 `autolaunch.log` 即可判断「为何没收录」
+- 工作态单测 6 例（含停用优先于时段外）
+
+### 修复
+- 停用瞬间已排队的消息不再调用 AddItem，候选放回队列，重新启用后继续处理
+- 插件自身版本信息同步为 `0.3.2.0`，与 Release 保持一致
+
 ## [0.3.1] - 2027-01-01
 
 ### 新增

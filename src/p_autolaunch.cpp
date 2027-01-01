@@ -380,12 +380,26 @@ static void LoadPluginCtl() {
         + " scan_on_change=" + std::string(g_ctl.scanOnChange ? "1" : "0"));
 }
 
-// 实际允许工作 = 总开关开 且（always / 手动模式下被启用 / 处于配置时段）
-static bool ScheduleAllowsNow() {
-    if (g_ctl.mode != ScheduleMode::Window) return true;      // always/manual：只看 g_enabled
+// 当前是否处于配置时段（always/manual 视为全天；window 按 InWindow 判定，支持跨午夜）
+static bool CurrentWindowAllows() {
+    if (g_ctl.mode != ScheduleMode::Window) return true;
     SYSTEMTIME t{};
     GetLocalTime(&t);
     return InWindow(t.wHour * 60 + t.wMinute, g_ctl.winStartMin, g_ctl.winEndMin);
+}
+
+// 工作态：停用优先于时段外。状态变化写日志，让 autolaunch.log 单独就能判断「为何没收录」
+enum class WorkState { Disabled, OutOfWindow, Active };
+static WorkState CurrentWorkState(bool enabled, bool inWindow) {
+    if (!enabled) return WorkState::Disabled;
+    return inWindow ? WorkState::Active : WorkState::OutOfWindow;
+}
+static const char* WorkStateLabel(WorkState s) {
+    switch (s) {
+    case WorkState::Disabled:    return "disabled";
+    case WorkState::OutOfWindow: return "out of window";
+    default:                     return "active";
+    }
 }
 
 // 纯函数便于单测：relDirLower = exe 父目录相对监听目录的小写路径；exeStemLower = exe 文件名小写。
@@ -675,6 +689,7 @@ static void WorkerMain() {
     bool ioPending = hDir ? IssueWatch(hDir, ov, buf) : false;
     ULONGLONG lastScan = 0;
     std::wstring workerWatchDir = g_cfg.watchDir;   // 本 worker 实例正在监听的目录
+    WorkState lastState = WorkState::OutOfWindow;   // 首轮必定打印一次当前工作态
 
     for (;;) {
         if (WaitForSingleObject(g_stop, 1000) == WAIT_OBJECT_0) break;
@@ -698,8 +713,13 @@ static void WorkerMain() {
             Log("INFO", "watch dir switched to " + W2U8(workerWatchDir));
         }
 
-        const bool run = g_enabled.load() && ScheduleAllowsNow();
-        if (!run) { lastScan = GetTickCount64(); continue; }    // 手动停用或时段外：暂停一切自动工作
+        const WorkState state = CurrentWorkState(g_enabled.load(), CurrentWindowAllows());
+        if (state != lastState) {
+            Log("INFO", std::string("work state: ") + WorkStateLabel(state)
+                + (state == WorkState::Active ? " (auto scan enabled)" : " (auto scan paused)"));
+            lastState = state;
+        }
+        if (state != WorkState::Active) { lastScan = GetTickCount64(); continue; }   // 手动停用或时段外：暂停一切自动工作
 
         if (g_ctl.scanOnChange && ioPending && HasOverlappedIoCompleted(&ov)) {   // 目录有变化
             g_dirty = true;
@@ -829,6 +849,10 @@ static void Flush() {
         batch.swap(g_ready);
     }
     if (batch.empty()) return;
+    if (!g_enabled.load()) {            // 停用期间不 AddItem；候选放回队列，重新启用后继续处理
+        for (auto it = batch.rbegin(); it != batch.rend(); ++it) Requeue(*it);
+        return;
+    }
 
     static bool inFlush = false;        // AddItem 会触发事件，防止重入
     if (inFlush) { for (auto it = batch.rbegin(); it != batch.rend(); ++it) Requeue(*it); return; }
@@ -1038,7 +1062,7 @@ MN_PLUGIN_EXPORT mn::PLUGIN_INFO _MN_PLUGIN_INFO(void* fn, void* ctx) {
     info.sdk_version = MN_SDK_VERSION;
     info.name = "AutoLaunch";
     info.description = "\xE7\x9B\x91\xE5\x90\xAC\xE7\x9B\xAE\xE5\xBD\x95\xEF\xBC\x8C\xE8\x87\xAA\xE5\x8A\xA8\xE6\x94\xB6\xE5\xBD\x95\xE6\x96\xB0\xE8\xA7\xA3\xE5\x8E\x8B\xE6\x88\x96\xE5\xAE\x89\xE8\xA3\x85\xE7\x9A\x84 exe";   // 监听目录，自动收录新解压或安装的 exe
-    info.version = "0.1.0.0";
+    info.version = "0.3.2.0";
     info.author = "YG";
     info.fnLoad = OnLoad;
     info.fnDestroy = OnDestroy;
