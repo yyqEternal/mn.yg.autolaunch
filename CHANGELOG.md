@@ -2,6 +2,12 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [0.3.1] - 2027-01-01
+
+### 新增
+- `[plugin] watch_dir` 可配置监听目录（默认 `D:\Software_Toolkit`）：修改并保存 `rules.ini` 后自动关闭旧目录监听句柄、打开新目录监听，**无需重启 Maye Nano**
+- 切换目录时把新目录内现有 exe 视为首次基线（只登记不导入），防止整目录树误收录；日志打印 `watch_dir changed: 旧 -> 新`
+
 ## [0.3.0] - 2026-12-31
 
 ### 新增

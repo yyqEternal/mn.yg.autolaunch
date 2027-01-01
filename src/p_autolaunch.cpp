@@ -251,6 +251,9 @@ static void WriteDefaultRules() {
         L";   settle_sec         新 exe 写完后等待多少秒才收录（默认 5）\r\n"
         L";   max_depth          最多扫描到第几层（默认 6）\r\n"
         L";   notify             收录成功是否弹提示 1=开 0=关（默认开）\r\n"
+        L";   watch_dir          监听目录（默认 D:\\Software_Toolkit）。取消下面这行的注释并填你的路径即可修改，\r\n"
+        L";                      保存后自动切换：新目录里的现有 exe 只登记不导入，之后放入的新软件才会收录\r\n"
+        L"; watch_dir=D:\\MyTools\r\n"
         L"; 手动触发入口：项目列表空白处右键 →「自动收录：立即扫描」立刻扫一遍；\r\n"
         L";   「自动收录：收录现有软件」把目录里已有 exe 全部收录\r\n"
         L"; --------------------------------------------------------------\r\n"
@@ -335,6 +338,17 @@ static void LoadPluginCtl() {
         return std::wstring(buf);
     };
     g_enabled.store(GetPrivateProfileIntW(L"plugin", L"enabled", 1, ini.c_str()) != 0);
+    // watch_dir：ini 有值则覆盖监听目录（空 = 保持默认）；变更在 WorkerMain 里热切换（重建监听 + 重新登记新目录）
+    wchar_t wdbuf[300]{};
+    GetPrivateProfileStringW(L"plugin", L"watch_dir", L"", wdbuf, 300, ini.c_str());
+    if (wdbuf[0]) {
+        std::wstring nd = std::wstring(wdbuf);
+        while (nd.size() > 3 && nd.back() == L'\\') nd.pop_back();
+        if (!nd.empty() && Norm(nd) != Norm(g_cfg.watchDir)) {
+            Log("INFO", "watch_dir changed: " + W2U8(g_cfg.watchDir) + " -> " + W2U8(nd));
+            g_cfg.watchDir = nd;
+        }
+    }
     std::wstring sch = rd(L"schedule", L"always");
     if (_wcsicmp(sch.c_str(), L"window") == 0) g_ctl.mode = ScheduleMode::Window;
     else if (_wcsicmp(sch.c_str(), L"manual") == 0) g_ctl.mode = ScheduleMode::Manual;
@@ -660,10 +674,29 @@ static void WorkerMain() {
     std::vector<char> buf(64 * 1024);
     bool ioPending = hDir ? IssueWatch(hDir, ov, buf) : false;
     ULONGLONG lastScan = 0;
+    std::wstring workerWatchDir = g_cfg.watchDir;   // 本 worker 实例正在监听的目录
 
     for (;;) {
         if (WaitForSingleObject(g_stop, 1000) == WAIT_OBJECT_0) break;
         if (RulesMtime() != g_rulesMtime.load()) LoadRules();   // rules.ini 被编辑：1 秒内热生效（含 [plugin] 段）
+
+        // watch_dir 热切换：关闭旧句柄、打开新目录监听；新目录所有 exe 视为首次运行（登记不导入）
+        if (Norm(g_cfg.watchDir) != Norm(workerWatchDir)) {
+            if (hDir) {
+                CancelIoEx(hDir, &ov);
+                if (ioPending) { DWORD n = 0; GetOverlappedResult(hDir, &ov, &n, TRUE); }
+                CloseHandle(hDir);
+            }
+            workerWatchDir = g_cfg.watchDir;
+            hDir = CreateFileW(workerWatchDir.c_str(), FILE_LIST_DIRECTORY,
+                FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
+                FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OVERLAPPED, nullptr);
+            if (hDir == INVALID_HANDLE_VALUE) { hDir = nullptr; Log("WARN", "new watch dir open failed, fallback to periodic scan: " + W2U8(workerWatchDir)); }
+            ioPending = hDir ? IssueWatch(hDir, ov, buf) : false;
+            { std::lock_guard<std::mutex> lk(g_mtx); g_baseline = true; }   // 新目录视为首次运行，防止整树误导入
+            g_dirty = true;
+            Log("INFO", "watch dir switched to " + W2U8(workerWatchDir));
+        }
 
         const bool run = g_enabled.load() && ScheduleAllowsNow();
         if (!run) { lastScan = GetTickCount64(); continue; }    // 手动停用或时段外：暂停一切自动工作

@@ -4,7 +4,7 @@ Maye Nano 自动收录插件：把软件解压或安装到 `D:\Software_Toolkit`
 
 ## 功能特性
 
-- **实时监听**：监听 `D:\Software_Toolkit` 目录（含子目录），exe 写完静止约 5 秒后自动收录
+- **实时监听**：默认监听 `D:\Software_Toolkit` 目录（含子目录），exe 写完静止约 5 秒后自动收录；监听目录可在 `rules.ini` 用 `watch_dir` 改成任意路径，保存即热切换
 - **无需操作窗口**：后台通过消息钩子主动通知主线程完成收录（不用先显示主窗口）
 - **分组规则**：`rules.ini` 自定义"文件夹 / 文件名 → 分类"映射，自上而下匹配，支持 `ignore` 忽略动作，保存后 1 秒热生效
 - **运行控制**：`[plugin]` 段配置启用模式（始终 / 指定时段 / 仅手动）、扫描间隔、深度等
@@ -35,6 +35,7 @@ schedule=always        ; always=始终 / window=按时段 / manual=仅手动
 win_start=09:00        ; window 模式启用时段（支持跨午夜）
 win_end=22:00
 scan_interval_min=10   ; 定时兜底扫描间隔，0=关闭
+watch_dir=D:\Software_Toolkit  ; 监听目录，可改成任意文件夹，保存即热切换
 
 [rule.1]
 path=06_Utilities_Portable   ; 匹配文件夹前缀（可留空）

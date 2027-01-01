@@ -52,6 +52,16 @@
 
 系统时钟被手动调整/同步跳变导致，日志时间取自本地时钟。插件内部计时（静止判定、扫描间隔）用的是单调时钟 `GetTickCount64`，不受影响。
 
-## 8. 停止使用插件
+## 8. 想换一个监听目录
+
+在 `rules.ini` 的 `[plugin]` 段添加或修改：
+
+```ini
+watch_dir=D:\MyTools
+```
+
+保存后约 1 秒自动切换，日志出现 `watch_dir changed: 旧 -> 新`，**不用重启 Maye Nano**。新目录里已有的 exe 会先作为基线登记进 `seen.txt`（不批量导入），之后放进去的新软件才会自动收录。改回默认目录请显式写 `watch_dir=D:\Software_Toolkit`；仅删除这一行不会重置回默认，而是继续沿用当前目录。规则里的 `path` 始终相对当前监听根目录解释，换目录后需相应调整。
+
+## 9. 停止使用插件
 
 `cfg.json` 的 plugin 数组里删掉 `"mn.yg.autolaunch"` 并删除插件文件夹即可。seen.txt/rules.ini/日志都在插件文件夹内，一并删除不留残余；Maye Nano 里已收录的项目不受影响。

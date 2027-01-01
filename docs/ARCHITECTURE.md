@@ -58,6 +58,10 @@ SDK 事件只在用户操作窗口时到来，不能满足"放完 exe 自动收�
 
 `g_enabled`（总开关，菜单切换写回 ini 持久化）与 `ScheduleAllowsNow()`（window 模式时段判定）共同决定工作线程每秒循环是否工作。时段外仅暂停自动行为，监听句柄保留，恢复后继续。
 
+### 监听目录热切换（watch_dir）
+
+`LoadConfig()` 从 Maye Nano 插件配置读取 `watch_dir`（默认 `D:\Software_Toolkit`）；`LoadPluginCtl()` 每秒热重载时若发现 `rules.ini` 的 `[plugin] watch_dir` 与当前目录不同，记录 `watch_dir changed: old -> new` 并更新 `g_cfg.watchDir`。随后 `WorkerMain()` 检测到变化：关闭旧 `ReadDirectoryChangesW` 句柄 → 打开新目录并重新 `IssueWatch()` → 置 `g_baseline=true`，使新目录现有的 exe 只登记进 `seen.txt` 而不批量导入 → 置 `g_dirty=true` 触发一次扫描。路径前缀规则中的 `path` 始终相对当前监听根目录解释。
+
 ## 模块位置索引（src/p_autolaunch.cpp）
 
 | 区段 | 内容 |
