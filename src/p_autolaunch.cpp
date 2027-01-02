@@ -935,11 +935,24 @@ static void OnMenuItem(mn::menu::type, mn::menu::ITEM* item, void*) {
         g_rulesMtime.store(RulesMtime());      // 自己写的值不必再触发一轮热重载
         Log("INFO", std::string("plugin ") + (g_enabled.load() ? "enabled" : "disabled") + " by menu (saved to rules.ini)");
         break;
-    case MENU_LOG:   ShellExecuteW(nullptr, L"open", g_cfg.selfDir.c_str(), nullptr, nullptr, SW_SHOWNORMAL); break;
+    case MENU_LOG: {
+        const INT_PTR r = reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr, L"open", g_cfg.selfDir.c_str(), nullptr, nullptr, SW_SHOWNORMAL));
+        if (r <= 32) Log("ERROR", "open log dir failed, shell result=" + std::to_string(r) + " dir=" + W2U8(g_cfg.selfDir));
+        break;
+    }
     case MENU_RULES: {
         std::error_code ec;
         if (!fs::exists(RulesPath(), ec)) WriteDefaultRules();       // 先生成模板再打开
-        ShellExecuteW(nullptr, L"open", L"notepad.exe", RulesPath().c_str(), nullptr, SW_SHOWNORMAL);
+        // Windows 11 上裸 "notepad.exe" 会命中 WindowsApps 的 MSIX 占位符，弹出「无法找到…」；
+        // 用 System32 下真实 Win32 记事本的绝对路径，并把文件路径加引号传参
+        wchar_t sysdir[MAX_PATH]{};
+        const UINT n = GetSystemDirectoryW(sysdir, MAX_PATH);
+        const std::wstring exe = (n && n < MAX_PATH) ? (std::wstring(sysdir) + L"\\notepad.exe") : L"C:\\Windows\\System32\\notepad.exe";
+        const std::wstring target = RulesPath();
+        const std::wstring params = L"\"" + target + L"\"";
+        const INT_PTR r = reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr, L"open", exe.c_str(), params.c_str(), nullptr, SW_SHOWNORMAL));
+        if (r <= 32) Log("ERROR", "open rules.ini failed, shell result=" + std::to_string(r) + " exe=" + W2U8(exe) + " file=" + W2U8(target));
+        else Log("INFO", "rules.ini opened: " + W2U8(target));
         break;
     }
     default: break;
@@ -1062,7 +1075,7 @@ MN_PLUGIN_EXPORT mn::PLUGIN_INFO _MN_PLUGIN_INFO(void* fn, void* ctx) {
     info.sdk_version = MN_SDK_VERSION;
     info.name = "AutoLaunch";
     info.description = "\xE7\x9B\x91\xE5\x90\xAC\xE7\x9B\xAE\xE5\xBD\x95\xEF\xBC\x8C\xE8\x87\xAA\xE5\x8A\xA8\xE6\x94\xB6\xE5\xBD\x95\xE6\x96\xB0\xE8\xA7\xA3\xE5\x8E\x8B\xE6\x88\x96\xE5\xAE\x89\xE8\xA3\x85\xE7\x9A\x84 exe";   // 监听目录，自动收录新解压或安装的 exe
-    info.version = "0.3.2.0";
+    info.version = "0.3.3.0";
     info.author = "YG";
     info.fnLoad = OnLoad;
     info.fnDestroy = OnDestroy;

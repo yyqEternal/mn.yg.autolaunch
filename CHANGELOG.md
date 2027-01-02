@@ -2,6 +2,13 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [0.3.3] - 2027-01-02
+
+### 修复
+- 右键「编辑分组规则」在 Windows 11 上报 notepad「无法找到 Windows 应用…」：改用 `GetSystemDirectoryW` 获取 System32 下真实 Win32 `notepad.exe` 绝对路径，并对 `rules.ini` 路径加引号传参（裸 `notepad.exe` 会命中 WindowsApps 的 MSIX 占位符）
+- 菜单打开规则/日志目录失败时写 `ERROR` 日志（含 Shell 返回码），便于仅凭 `autolaunch.log` 定位
+- 插件版本号同步为 `0.3.3.0`
+
 ## [0.3.2] - 2027-01-01
 
 ### 新增
